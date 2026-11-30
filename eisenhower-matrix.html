@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>艾森豪矩陣 · 待辦四象限</title>
+<style>
+  :root {
+    --ink: #1c1917;
+    --muted: #57534e;
+    --line: #e7e5e4;
+    --bg: #fafaf9;
+    --q1: #15803d; --q1bg: #f0fdf4; --q1bd: #86efac;
+    --q2: #a16207; --q2bg: #fefce8; --q2bd: #fde047;
+    --q3: #1d4ed8; --q3bg: #eff6ff; --q3bd: #93c5fd;
+    --q4: #b91c1c; --q4bg: #fef2f2; --q4bd: #fca5a5;
+    --inbox: #78716c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.45;
+  }
+  header {
+    padding: 20px 24px 8px; max-width: 1200px; margin: 0 auto;
+  }
+  header h1 { font-size: 22px; margin: 0 0 4px; font-weight: 700; }
+  header p { margin: 0; color: var(--muted); font-size: 14px; }
+  header a { color: var(--muted); }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 16px 24px 40px; }
+
+  .add {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end;
+    background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px; margin-bottom: 16px;
+  }
+  .add label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  .add input, .add select, .add textarea {
+    font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+    min-width: 140px; background: #fff;
+  }
+  .add input[name="title"] { min-width: 240px; }
+  .add button {
+    font: inherit; font-weight: 600; padding: 8px 16px; border: 0; border-radius: 8px;
+    background: var(--ink); color: #fff; cursor: pointer;
+  }
+  .add button:hover { opacity: .9; }
+  .tools { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .tools button, .tools select {
+    font: inherit; font-size: 13px; padding: 8px 12px; border: 1px solid var(--line);
+    border-radius: 8px; background: #fff; cursor: pointer; color: var(--ink);
+  }
+
+  .layout {
+    display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: start;
+  }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+  .side { display: flex; flex-direction: column; gap: 16px; }
+  .panel {
+    background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px;
+  }
+  .panel h2 { font-size: 14px; margin: 0 0 8px; }
+  .do-now { border-color: var(--q1bd); background: var(--q1bg); }
+  .do-now h2 { color: var(--q1); }
+  .do-now ol { margin: 0; padding-left: 20px; }
+  .do-now li { margin: 6px 0; }
+  .do-now .empty, .inbox .empty { color: var(--muted); font-size: 13px; margin: 0; }
+  .meta { font-size: 12px; color: var(--muted); }
+
+  .axes { display: grid; grid-template-columns: 28px 1fr; gap: 8px; }
+  .y-label {
+    writing-mode: vertical-rl; text-orientation: mixed;
+    display: flex; align-items: center; justify-content: space-between;
+    color: var(--muted); font-size: 13px; font-weight: 600; padding: 8px 0;
+  }
+  .grid {
+    display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto;
+    gap: 12px;
+  }
+  .x-labels {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    margin: 8px 0 0 36px; color: var(--muted); font-size: 13px; font-weight: 600; text-align: center;
+  }
+
+  .quad {
+    min-height: 240px; border-radius: 12px; border: 2px dashed var(--line);
+    padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    transition: background .15s, border-color .15s;
+  }
+  .quad.over { border-style: solid; }
+  .quad[data-q="q1"] { background: var(--q1bg); border-color: var(--q1bd); }
+  .quad[data-q="q2"] { background: var(--q2bg); border-color: var(--q2bd); }
+  .quad[data-q="q3"] { background: var(--q3bg); border-color: var(--q3bd); }
+  .quad[data-q="q4"] { background: var(--q4bg); border-color: var(--q4bd); }
+  .quad-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .quad-h .name { font-weight: 700; font-size: 16px; }
+  .quad[data-q="q1"] .name { color: var(--q1); }
+  .quad[data-q="q2"] .name { color: var(--q2); }
+  .quad[data-q="q3"] .name { color: var(--q3); }
+  .quad[data-q="q4"] .name { color: var(--q4); }
+  .count { font-size: 12px; color: var(--muted); }
+  .count.warn { color: var(--q4); font-weight: 700; }
+  .hint { font-size: 12px; color: var(--muted); margin: 0; }
+  .cards { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 80px; }
+
+  .card {
+    background: #fff; border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px; cursor: grab; display: flex; gap: 8px; align-items: flex-start;
+    box-shadow: 0 1px 2px rgba(0,0,0,.04);
+  }
+  .card:active { cursor: grabbing; }
+  .card.done .body { opacity: .45; text-decoration: line-through; }
+  .swatch { width: 4px; border-radius: 4px; align-self: stretch; flex: none; background: var(--inbox); }
+  .card[data-q="q1"] .swatch { background: var(--q1); }
+  .card[data-q="q2"] .swatch { background: var(--q2); }
+  .card[data-q="q3"] .swatch { background: var(--q3); }
+  .card[data-q="q4"] .swatch { background: var(--q4); }
+  .body { flex: 1; min-width: 0; }
+  .title { font-weight: 600; word-break: break-word; }
+  .card .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+  .card select, .card input[type="date"] {
+    font: inherit; font-size: 12px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px;
+  }
+  .card button.icon {
+    font: inherit; font-size: 12px; border: 0; background: transparent; color: var(--muted);
+    cursor: pointer; padding: 2px 4px;
+  }
+  .card button.icon:hover { color: var(--q4); }
+  .over10 { font-size: 12px; color: var(--q4); margin: 0; }
+
+  footer { max-width: 1200px; margin: 0 auto; padding: 0 24px 32px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>艾森豪矩陣</h1>
+  <p>按急迫同重要分成四個象限。先處理第 1 象限，然後安排第 2 象限；第 3 象限交俾人，第 4 象限唔做。顏色跟 <a href="https://asana.com/zh-tw/resources/eisenhower-matrix" target="_blank" rel="noopener">Asana 艾森豪矩陣說明</a>：綠＝執行、黃＝安排時程、藍＝委派、紅＝刪除。每格建議唔超過 10 項。</p>
+</header>
+
+<div class="wrap">
+  <form class="add" id="addForm">
+    <label>任務 *
+      <input name="title" required placeholder="要做咩" autocomplete="off">
+    </label>
+    <label>下次行動
+      <input name="next" placeholder="下一步">
+    </label>
+    <label>負責人
+      <input name="pic" placeholder="PIC">
+    </label>
+    <label>到期
+      <input name="due" type="date">
+    </label>
+    <label>等待
+      <input name="waiting" placeholder="等緊邊個／咩">
+    </label>
+    <label>放入
+      <select name="quad">
+        <option value="inbox">未分類</option>
+        <option value="q1">第 1 · 執行</option>
+        <option value="q2">第 2 · 安排時程</option>
+        <option value="q3">第 3 · 委派</option>
+        <option value="q4">第 4 · 刪除</option>
+      </select>
+    </label>
+    <button type="submit">加入</button>
+    <div class="tools">
+      <select id="matrix" title="工作／個人分開兩個矩陣">
+        <option value="work">工作</option>
+        <option value="personal">個人</option>
+      </select>
+      <button type="button" id="exportBtn">匯出文字</button>
+      <button type="button" id="clearDone">清除已完成</button>
+    </div>
+  </form>
+
+  <div class="layout">
+    <div class="side">
+      <section class="panel do-now">
+        <h2>而家要做</h2>
+        <ol id="doNow"></ol>
+        <p class="empty" id="doNowEmpty">第 1 象限未有未完成任務。跟住做第 2 象限已排期嘅。</p>
+      </section>
+      <section class="panel inbox" data-q="inbox" id="inboxDrop">
+        <h2>未分類 <span class="count" id="inboxCount"></span></h2>
+        <p class="hint">呢 5 項放咗喺「工作」矩陣。左上角下拉要揀「工作」先會見到。輸入後拖去對應象限；或者用每張卡嘅下拉選。</p>
+        <div class="cards" id="inbox">
+          <article class="card" data-id="lulu-20261130-ppt" data-q="inbox"><span class="swatch"></span><div class="body"><div class="title">PPT (To Rector) 校外資助</div></div></article>
+          <article class="card" data-id="lulu-20261130-headcount" data-q="inbox"><span class="swatch"></span><div class="body"><div class="title">執好統計局同 headcount template</div><div class="meta">下次：email 院系：今年起每季 headcount，同埋離職男女人數</div></div></article>
+          <article class="card" data-id="lulu-20261130-stamp" data-q="inbox"><span class="swatch"></span><div class="body"><div class="title">Declaration &amp; Stamp 要更新</div></div></article>
+          <article class="card" data-id="lulu-20261130-fdct" data-q="inbox"><span class="swatch"></span><div class="body"><div class="title">FDCT reimbursement cut off（每月）</div><div class="meta">等待：窗口約 11/25–31</div></div></article>
+          <article class="card" data-id="lulu-20261130-br" data-q="inbox"><span class="swatch"></span><div class="body"><div class="title">Close period：優先 update BR listing（每月）</div><div class="meta">下次：update BR listing · 等待：12 月初</div></div></article>
+        </div>
+        <noscript><p class="hint">此頁需要開啟 JavaScript 先可以拖去象限同儲存。</p></noscript>
+      </section>
+    </div>
+
+    <div>
+      <div class="axes">
+        <div class="y-label"><span>重要</span><span>不重要</span></div>
+        <div class="grid">
+          <section class="quad" data-q="q1">
+            <div class="quad-h">
+              <span class="name">第 1 象限 · 執行</span>
+              <span class="count" data-count="q1"></span>
+            </div>
+            <p class="hint">急迫且重要：立即做。例如今日截止、會影響長期目標、唔做有明顯後果。</p>
+            <div class="cards" data-cards="q1"></div>
+          </section>
+          <section class="quad" data-q="q2">
+            <div class="quad-h">
+              <span class="name">第 2 象限 · 安排時程</span>
+              <span class="count" data-count="q2"></span>
+            </div>
+            <p class="hint">重要但不急迫：排入日曆稍後做。文章建議將大部分時間放呢度，主動規劃而唔係四處救火。</p>
+            <div class="cards" data-cards="q2"></div>
+          </section>
+          <section class="quad" data-q="q3">
+            <div class="quad-h">
+              <span class="name">第 3 象限 · 委派</span>
+              <span class="count" data-count="q3"></span>
+            </div>
+            <p class="hint">急迫但不重要：要快做，但唔一定要自己做。填負責人同到期日，跟進就得。</p>
+            <div class="cards" data-cards="q3"></div>
+          </section>
+          <section class="quad" data-q="q4">
+            <div class="quad-h">
+              <span class="name">第 4 象限 · 刪除</span>
+              <span class="count" data-count="q4"></span>
+            </div>
+            <p class="hint">不急迫也不重要：唔做、取消或者略過。</p>
+            <div class="cards" data-cards="q4"></div>
+          </section>
+        </div>
+      </div>
+      <div class="x-labels"><span>急迫</span><span>不急迫</span></div>
+    </div>
+  </div>
+</div>
+<footer>資料只存在呢部瀏覽器（本機儲存），唔會上傳。匯出可以另存備份。</footer>
+
+<script>
+(function () {
+  const QS = {
+    inbox: { name: "未分類" },
+    q1: { name: "第 1 · 執行", action: "立即做" },
+    q2: { name: "第 2 · 安排時程", action: "排期" },
+    q3: { name: "第 3 · 委派", action: "交俾人" },
+    q4: { name: "第 4 · 刪除", action: "唔做" }
+  };
+  const KEY = "eisenhower-matrix-v1";
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY)) || {}; }
+    catch { return {}; }
+  }
+  function save(data) {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); }
+    catch (e) { console.warn("本機儲存失敗", e); }
+  }
+
+  let store = load();
+  let matrix = localStorage.getItem(KEY + "-matrix") || "work";
+  if (!store[matrix]) store[matrix] = [];
+
+  const SEED_FLAG = KEY + "-seed-lulu-20261130";
+  const LULU_SEED = [
+    { id: "lulu-20261130-ppt", title: "PPT (To Rector) 校外資助", next: "", pic: "", due: "", waiting: "", quad: "inbox", done: false },
+    { id: "lulu-20261130-headcount", title: "執好統計局同 headcount template", next: "email 院系：今年起每季 headcount，同埋離職男女人數", pic: "", due: "", waiting: "", quad: "inbox", done: false },
+    { id: "lulu-20261130-stamp", title: "Declaration & Stamp 要更新", next: "", pic: "", due: "", waiting: "", quad: "inbox", done: false },
+    { id: "lulu-20261130-fdct", title: "FDCT reimbursement cut off（每月）", next: "", pic: "", due: "", waiting: "窗口約 11/25–31", quad: "inbox", done: false },
+    { id: "lulu-20261130-br", title: "Close period：優先 update BR listing（每月）", next: "update BR listing", pic: "", due: "", waiting: "12 月初", quad: "inbox", done: false }
+  ];
+  if (!store.work) store.work = [];
+  const hasLulu = store.work.some(t => String(t.id || "").startsWith("lulu-20261130-"));
+  if (!hasLulu) {
+    const ids = new Set(store.work.map(t => t.id));
+    LULU_SEED.forEach(t => { if (!ids.has(t.id)) store.work.push(Object.assign({}, t)); });
+    save(store);
+    try { localStorage.setItem(SEED_FLAG, "1"); } catch (e) {}
+  }
+
+  function tasks() { return store[matrix]; }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  function persist() { save(store); render(); }
+
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  function cardHTML(t) {
+    const opts = Object.keys(QS).map(k =>
+      `<option value="${k}"${t.quad === k ? " selected" : ""}>${QS[k].name}</option>`
+    ).join("");
+    const bits = [];
+    if (t.next) bits.push("下次：" + esc(t.next));
+    if (t.pic) bits.push("PIC：" + esc(t.pic));
+    if (t.due) bits.push("到期：" + esc(t.due));
+    if (t.waiting) bits.push("等待：" + esc(t.waiting));
+    return `<article class="card${t.done ? " done" : ""}" draggable="true" data-id="${t.id}" data-q="${t.quad}">
+      <span class="swatch"></span>
+      <div class="body">
+        <div class="title">${esc(t.title)}</div>
+        ${bits.length ? `<div class="meta">${bits.join(" · ")}</div>` : ""}
+        <div class="row">
+          <label class="meta"><input type="checkbox" data-act="done"${t.done ? " checked" : ""}> 完成</label>
+          <select data-act="move">${opts}</select>
+          <button type="button" class="icon" data-act="del" title="刪除呢項">刪</button>
+        </div>
+      </div>
+    </article>`;
+  }
+
+  function render() {
+    const list = tasks();
+    const by = { inbox: [], q1: [], q2: [], q3: [], q4: [] };
+    list.forEach(t => { (by[t.quad] || by.inbox).push(t); });
+
+    document.getElementById("inbox").innerHTML = by.inbox.map(cardHTML).join("") ||
+      `<p class="empty">未有未分類任務。</p>`;
+    document.getElementById("inboxCount").textContent = by.inbox.length ? `(${by.inbox.length})` : "";
+
+    ["q1", "q2", "q3", "q4"].forEach(q => {
+      const open = by[q].filter(t => !t.done).length;
+      const el = document.querySelector(`[data-count="${q}"]`);
+      el.textContent = `${open}／10 未完成` + (by[q].length !== open ? `（連已完成 ${by[q].length}）` : "");
+      el.classList.toggle("warn", open > 10);
+      const box = document.querySelector(`[data-cards="${q}"]`);
+      let html = by[q].map(cardHTML).join("");
+      if (open > 10) html += `<p class="over10">超過 10 項，建議移走或者完成一啲，先至睇得清楚。</p>`;
+      box.innerHTML = html;
+    });
+
+    const now = by.q1.filter(t => !t.done);
+    const later = by.q2.filter(t => !t.done);
+    const delg = by.q3.filter(t => !t.done);
+    const ol = document.getElementById("doNow");
+    const empty = document.getElementById("doNowEmpty");
+    if (now.length) {
+      empty.hidden = true;
+      ol.innerHTML = now.map(t => {
+        let s = esc(t.title);
+        if (t.next) s += ` <span class="meta">→ ${esc(t.next)}</span>`;
+        if (t.due) s += ` <span class="meta">（${esc(t.due)}）</span>`;
+        return `<li>${s}</li>`;
+      }).join("");
+    } else if (later.length) {
+      empty.hidden = true;
+      ol.innerHTML = later.map(t => {
+        let s = `<span class="meta">安排時程 · </span>` + esc(t.title);
+        if (t.due) s += ` <span class="meta">（${esc(t.due)}）</span>`;
+        return `<li>${s}</li>`;
+      }).join("");
+    } else {
+      ol.innerHTML = "";
+      empty.hidden = false;
+    }
+    if (delg.length && now.length) {
+      ol.insertAdjacentHTML("beforeend",
+        `<li class="meta">另有 ${delg.length} 項急迫但可委派，唔使全部自己做。</li>`);
+    }
+
+    bindDnD();
+  }
+
+  function find(id) { return tasks().find(t => t.id === id); }
+
+  document.getElementById("addForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const f = e.target;
+    const quad = f.quad.value;
+    tasks().push({
+      id: uid(),
+      title: f.title.value.trim(),
+      next: f.next.value.trim(),
+      pic: f.pic.value.trim(),
+      due: f.due.value,
+      waiting: f.waiting.value.trim(),
+      quad: QS[quad] ? quad : "inbox",
+      done: false
+    });
+    f.reset();
+    f.quad.value = "inbox";
+    persist();
+    f.title.focus();
+  });
+
+  document.addEventListener("change", e => {
+    const card = e.target.closest(".card");
+    if (!card) return;
+    const t = find(card.dataset.id);
+    if (!t) return;
+    if (e.target.dataset.act === "done") t.done = e.target.checked;
+    if (e.target.dataset.act === "move") t.quad = e.target.value;
+    persist();
+  });
+
+  document.addEventListener("click", e => {
+    const btn = e.target.closest("[data-act='del']");
+    if (!btn) return;
+    const card = btn.closest(".card");
+    const id = card.dataset.id;
+    store[matrix] = tasks().filter(t => t.id !== id);
+    persist();
+  });
+
+  document.getElementById("matrix").value = matrix;
+  document.getElementById("matrix").addEventListener("change", e => {
+    matrix = e.target.value;
+    if (!store[matrix]) store[matrix] = [];
+    localStorage.setItem(KEY + "-matrix", matrix);
+    persist();
+  });
+
+  document.getElementById("clearDone").addEventListener("click", () => {
+    store[matrix] = tasks().filter(t => !t.done);
+    persist();
+  });
+
+  document.getElementById("exportBtn").addEventListener("click", () => {
+    const lines = ["艾森豪矩陣（" + (matrix === "work" ? "工作" : "個人") + "）", ""];
+    ["q1", "q2", "q3", "q4", "inbox"].forEach(q => {
+      const items = tasks().filter(t => t.quad === q);
+      if (!items.length) return;
+      lines.push("【" + QS[q].name + "】");
+      items.forEach(t => {
+        let s = (t.done ? "[完成] " : "") + t.title;
+        if (t.next) s += "｜下次：" + t.next;
+        if (t.pic) s += "｜PIC：" + t.pic;
+        if (t.due) s += "｜到期：" + t.due;
+        if (t.waiting) s += "｜等待：" + t.waiting;
+        lines.push("- " + s);
+      });
+      lines.push("");
+    });
+    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "eisenhower-matrix.txt";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  let dragId = null;
+  function bindDnD() {
+    document.querySelectorAll(".card").forEach(c => {
+      c.addEventListener("dragstart", ev => {
+        dragId = c.dataset.id;
+        ev.dataTransfer.effectAllowed = "move";
+        ev.dataTransfer.setData("text/plain", dragId);
+      });
+    });
+    document.querySelectorAll(".quad, #inboxDrop").forEach(zone => {
+      zone.addEventListener("dragover", ev => {
+        ev.preventDefault();
+        zone.classList.add("over");
+      });
+      zone.addEventListener("dragleave", () => zone.classList.remove("over"));
+      zone.addEventListener("drop", ev => {
+        ev.preventDefault();
+        zone.classList.remove("over");
+        const id = ev.dataTransfer.getData("text/plain") || dragId;
+        const t = find(id);
+        if (!t) return;
+        t.quad = zone.dataset.q || "inbox";
+        persist();
+      });
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
